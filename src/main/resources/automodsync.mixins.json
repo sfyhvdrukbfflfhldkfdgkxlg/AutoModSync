@@ -1,0 +1,8 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "dev.automodsync.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": ["ConnectScreenMixin"],
+  "injectors": { "defaultRequire": 1 }
+}

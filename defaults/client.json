@@ -1,0 +1,19 @@
+{
+  "enabled": true,
+  "autoUpdate": true,
+  "autoReconnect": true,
+  "allowDeferred": true,
+  "archiveBackups": false,
+  "rollbackOnNextLaunch": false,
+  "requireHttps": false,
+  "showOptionalOnJoin": false,
+  "port": 25566,
+  "parallelism": 4,
+  "bytesPerSecond": 0,
+  "retries": 3,
+  "maxDownloadBytes": 17179869184,
+  "probeTimeoutMillis": 3500,
+  "endpoints": {},
+  "trustedServers": {},
+  "selectedOptionalIds": {}
+}

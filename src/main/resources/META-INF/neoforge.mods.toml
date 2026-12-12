@@ -1,0 +1,26 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="All Rights Reserved"
+
+[[mods]]
+modId="automodsync"
+version="1.0.0"
+displayName="AutoModSync"
+description='''Preflight signed mod manifests before joining, then stage approved changes for the next launch.'''
+
+[[mixins]]
+config="automodsync.mixins.json"
+
+[[dependencies.automodsync]]
+modId="neoforge"
+type="required"
+versionRange="[21.1.0,21.2)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.automodsync]]
+modId="minecraft"
+type="required"
+versionRange="[1.21.1]"
+ordering="NONE"
+side="BOTH"

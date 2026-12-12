@@ -1,0 +1,64 @@
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev' version '2.0.150'
+}
+
+group = 'dev.automodsync'
+version = '1.0.0'
+base.archivesName = 'AutoModSync-1.21.1'
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+repositories { mavenCentral() }
+
+neoForge {
+    enable { version = '21.1.268'; disableRecompilation = true }
+    runs {
+        client { client() }
+        if (project.hasProperty('smoke')) {
+            gameTestServer {
+                type = 'gameTestServer'
+                gameDirectory = project.layout.buildDirectory.dir('smoke-run')
+                jvmArgument '-Xmx900m'
+            }
+        }
+        server { server(); programArgument '--nogui' }
+    }
+    mods { automodsync { sourceSet sourceSets.main } }
+}
+
+dependencies {
+    testImplementation 'org.ow2.asm:asm:9.10.1'
+    testImplementation 'com.electronwill.night-config:toml:3.8.3'
+    testImplementation 'com.google.code.gson:gson:2.10.1'
+    testImplementation 'org.apache.maven:maven-artifact:3.8.5'
+    testImplementation platform('org.junit:junit-bom:5.11.4')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 21
+}
+tasks.named('test') {
+    useJUnitPlatform()
+    maxHeapSize = '512m'
+    testLogging { events 'passed', 'skipped', 'failed'; exceptionFormat = 'full' }
+}
+tasks.named('jar') {
+    manifest { attributes 'Implementation-Version': project.version }
+    reproducibleFileOrder = true
+    preserveFileTimestamps = false
+}
+if (project.hasProperty('smoke')) {
+    sourceSets.main.java.srcDir 'src/gametest/java'
+    sourceSets.main.resources.srcDir 'src/gametest/resources'
+    tasks.named('runGameTestServer').configure {
+        doFirst {
+            def dir = layout.buildDirectory.dir('smoke-run/config/automodsync').get().asFile
+            dir.mkdirs()
+            def propertiesFile = new File(dir.parentFile.parentFile, 'server.properties')
+            if (!propertiesFile.exists()) propertiesFile.createNewFile()
+            new File(dir, 'server.json').text = '{"bind":"127.0.0.1","port":38566}'
+        }
+    }
+}

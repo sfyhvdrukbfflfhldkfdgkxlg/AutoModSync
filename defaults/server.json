@@ -1,0 +1,19 @@
+{
+  "enabled": true,
+  "serverName": "Minecraft",
+  "bind": "0.0.0.0",
+  "port": 25566,
+  "externalBaseUrl": "",
+  "tlsKeyStore": "",
+  "tlsPasswordEnv": "AUTOMODSYNC_TLS_PASSWORD",
+  "maxConcurrentDownloads": 16,
+  "bytesPerSecond": 0,
+  "cacheMiB": 64,
+  "scanIntervalSeconds": 60,
+  "whitelist": [],
+  "blacklist": [],
+  "forced": [],
+  "serverOnly": [],
+  "clientOnly": [],
+  "optional": []
+}

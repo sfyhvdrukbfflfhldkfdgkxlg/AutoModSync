@@ -1,0 +1,80 @@
+AutoModSync 1.0.0 | Minecraft 1.21.1 | NeoForge 21.1.268 | OpenJDK 21.0.13.1 | Gradle 9.8.2
+本页由最终回归的 JUnit XML 和游戏日志提取。省略本机目录、调试输出、驱动和连接标识。
+
+dev.automodsync.catalog.CatalogTest   14 tests   0.475 s
+  PASS   mergesNestedModVersionsAndEnforcesEmbeddedBlacklist()   0.163 s
+  PASS   cyclicOptionalDependenciesAreClosedOnceOnlyAfterSelection()   0.005 s
+  PASS   classifiesUpgradeDowngradeSameVersionReplacementAndPreservesExtras()   0.008 s
+  PASS   annotationsAndAdminPolicyCannotBypassDenials()   0.07 s
+  PASS   duplicateRemovalRequiresWholeJarReplacement()   0.012 s
+  PASS   directoryAllocationAndRecursiveNestedArchivesAreBounded()   0.017 s
+  PASS   readsPartAndResolvesPropertiesAndClientDependencies()   0.016 s
+  PASS   missingDependencyDoesNotGrantDistributionRights()   0.062 s
+  PASS   checksProjectedDependenciesInBothDirectionsAndKeepsWarningsNonBlocking()   0.006 s
+  PASS   projectionCannotRetainLibraryRemovedByUpdate()   0.004 s
+  PASS   neverOverwriteModsWithUnrecognizedRuntimeSource()   0.005 s
+  PASS   nestedServerOnlyEntryPointStopsForcedPublication()   0.009 s
+  PASS   unsafeArchiveEntriesAndHiddenAliasesAreRejectedBeforeReplacement()   0.012 s
+  PASS   malformedAndOversizedArchivesAreNeverPublished()   0.033 s
+
+dev.automodsync.client.PackScaleTest   1 tests   0.39 s
+  PASS   signsAndPlansTwoThousandLinkedEntries()   0.389 s
+
+dev.automodsync.client.ProtocolTest   5 tests   0.432 s
+  PASS   httpIsGetOnlyAndNeverFollowsRedirects()   0.273 s
+  PASS   deniesProtectedDuplicateAndPathLikeIds()   0.006 s
+  PASS   signatureTamperPinMismatchAndFreshness()   0.032 s
+  PASS   configAndOneShotReconnect()   0.075 s
+  PASS   shippedDefaultMatchesGeneratedFileAndDisabledMeansNoProbe()   0.041 s
+
+dev.automodsync.server.EndToEndTest   1 tests   0.4 s
+  PASS   signedPublicationConsentDependencyUpgradeMatchAndRollback()   0.399 s
+
+dev.automodsync.server.ServerTest   6 tests   2.706 s
+  PASS   streamingRangeCacheValidationAndPathRestrictions()   0.145 s
+  PASS   periodicScanPicksUpFilesAndRevokesMissingJars()   0.199 s
+  PASS   configurationValidationAndNoSilentKeyReset()   0.01 s
+  PASS   defaultDenyAdminGrantRevocationAndKeyPersistence()   0.165 s
+  PASS   tlsUsingTemporaryPkcs12AndTrustedClient()   1.107 s
+  PASS   concurrentBandwidthSharedAcrossResponses()   1.073 s
+
+dev.automodsync.transfer.SyncJobTest   9 tests   2.54 s
+  PASS   isolatedInstallerWaitsForParentAndCommitsOnlyTheJournal()   0.967 s
+  PASS   lockOnSecondReplacementRestoresFirstWithoutPublishing()   0.055 s
+  PASS   hardLinkedPartialNeverMutatesOutsideFile()   0.054 s
+  PASS   rejectsMalformedRangeAndNeverFollowsRedirect()   0.028 s
+  PASS   pauseContinueCancelAndRetryFromSavedOffset()   0.896 s
+  PASS   hashFailureAndManifestMetadataMismatchPreserveEverything()   0.038 s
+  PASS   staleLocalHashAndPathEscapeAreRejected()   0.037 s
+  PASS   parallelRetryResumeArchiveRollbackAndCache()   0.385 s
+  PASS   recoversInterruptedMovesAndProtectsModifiedFiles()   0.072 s
+
+JUnit 36/36
+
+NeoForge GameTest
+[01:19:46] [Server thread/INFO] [minecraft/GameTestServer]: ========= 1 GAME TESTS COMPLETE IN 1.281 s ======================
+[01:19:46] [Server thread/INFO] [minecraft/GameTestServer]: All 1 required tests passed :)
+BUILD SUCCESSFUL in 30s
+
+Client session 1
+AMS-TEST click optional
+AMS-TEST click no
+AMS-TEST click back
+AMS-TEST click review
+AMS-TEST click accept
+AMS-TEST click pause
+AMS-TEST click resume
+AMS-TEST click quit
+AMS-TEST PASS INSTALL
+
+Client session 2
+River Sample 1.1.0 (riversample)
+Willow Palette 2.1.0 (willowpalette)
+[01:17:03] [Render thread/INFO] [minecraft/ConnectScreen]: Connecting to 127.0.0.1, 38568
+AMS-TEST PASS PLAY minecraft:overworld
+
+Local GameTest world
+AMS-TEST WORLD READY
+[01:17:12] [Server thread/INFO] [minecraft/MinecraftServer]: Dev joined the game
+AMS-TEST PLAYER ENTERED WORLD
+[01:17:18] [Server thread/INFO] [minecraft/GameTestServer]: All 1 required tests passed :)

@@ -1,0 +1,89 @@
+# AutoModSync 1.0.0
+
+Minecraft Java Edition 1.21.1 · NeoForge 21.1 · Java 21
+
+玩家加入独立服务器时，AutoModSync 先从独立的同步接口取得签名清单，在本机比较 JAR、版本和依赖。需要变更时，玩家可以核对内容并授权。下载和校验全部完成后才安装。退出并重新打开同一游戏实例，客户端会尝试重新连接一次。
+
+[下载双端 JAR](https://github.com/sfyhvdrukbfflfhldkfdgkxlg/AutoModSync/raw/refs/heads/main/dist/AutoModSync-1.21.1-1.0.0.jar) · [校验 SHA-256](dist/SHA256SUMS.txt) · [管理指令](docs/SERVER.md) · [测试报告](docs/TEST_REPORT.md)
+
+![客户端下载进度](docs/screenshots/download.png)
+
+## 安装
+
+**客户端和独立服使用同一个 `AutoModSync-1.21.1-1.0.0.jar`。** 本次构建及联调采用 NeoForge 21.1.268。建议双端使用相同版本。只把这一个 JAR 放进各自游戏实例的 `mods/`。不必解压 JAR，也不要把源码压缩包、测试文件、完整发布包或配置目录放入 `mods/`。
+
+### 服主
+
+1. 使用 Java 21 启动已经配置好的 NeoForge 1.21.1 独立服。首次启动会生成 `config/automodsync/server.json` 和私钥文件 `signing.key`，请保密并离线备份私钥。
+2. 默认监听所有 IPv4 接口的 TCP 25566，初始没有授权任何 JAR。游戏登录白名单不会限制该接口。只对有分发许可且确认适合玩家安装的文件授权。服务端管理、反作弊、密钥相关的模组应保持不公开。
+3. 运行 `/automodsync list` 和 `/automodsync info <模组ID>` 查看分类。将需要分发的模组和必要前置逐个加入白名单，例如先运行 `/automodsync whitelist add examplelib`，再运行 `/automodsync whitelist add examplemod`。请换成实际 ID。也可编辑配置后执行 `/automodsync reload`。
+4. 用 `/automodsync status` 检查分发数量、告警与公钥指纹。通过其他可信渠道向玩家发布完整的 64 位公钥指纹。默认地址为游戏主机的 `http://主机:25566/automodsync/v1/manifest`。如使用自定义地址或 HTTPS，请参阅[服务端管理](docs/SERVER.md)。
+5. 用一个只装 AutoModSync 的新客户端实例试连。若有依赖未发布，请检查权限和分类。不要为了解决依赖告警而直接发布整个目录。
+
+### 玩家
+
+1. 在启动器中新建或选中相同版本的 NeoForge 实例，建议一个整合包使用一个独立实例。安装 AutoModSync 后启动，像平常一样加入服务器。
+2. 完全匹配时直接继续。需要变更时，可在「查看详情」中检查模组 ID、版本、旧文件、依赖、下载来源和 SHA-256。可选模组由玩家选择，已授权的必要依赖会自动加入。
+3. **安装 JAR 等于允许其在下次启动时运行代码。** 首次授权前请逐位核对服主另行发布的公钥指纹。无法核实时请取消。签名和文件哈希不保证代码无害。
+4. 点击「核对并安装」，核对身份后点击「信任公钥并安装」。下载时可以暂停、继续或取消。出错后，可在重试时复用已校验的缓存和可续传的片段。
+5. 出现完成提示后点击「退出游戏以重启」。等待进程退出，再用原启动器启动同一实例。Windows 若提示退出后安装，请等[事务完成标记](docs/RECOVERY.md)出现。重启后会尝试自动重连。按钮会正常退出游戏，启动器负责再次启动。
+6. 已经匹配时，可按住 Shift 加入以查看可选项。触屏启动器可设置 `showOptionalOnJoin` 为 `true`。取消选择会停止同步该项，已安装的额外模组会保留。
+
+## 客户端配置
+
+首次启动自动生成 `config/automodsync/client.json`。也可复制[客户端默认文件](defaults/client.json)和[服务端默认文件](defaults/server.json)到对应实例的 `config/automodsync/`。编辑 JSON 时保留双引号和正确的布尔值。以实例实际的游戏目录为准。
+
+| 字段 | 默认值 | 作用 |
+| --- | --- | --- |
+| `enabled` | true | 开启加入前检查。关闭后走普通连接 |
+| `autoUpdate` | true | 自动把需要升级、降级、替换或处理重复的文件纳入本次安装。关闭后有旧文件变更时还需点击「本次允许更新」，不会持久开启。所有安装均需确认 |
+| `autoReconnect` | true | 成功安装后保存一次性重连目标，最长 24 小时 |
+| `showOptionalOnJoin` | false | 已匹配但有可选项时也显示选择入口 |
+| `port` | 25566 | 同步端口，与 Minecraft 游戏端口独立 |
+| `requireHttps` | false | 开启后只允许 HTTPS 清单，下载也使用 HTTPS |
+| `endpoints` | {} | 按小写游戏主机和游戏端口指定完整清单 URL |
+| `trustedServers` | {} | 按游戏地址记录公钥 SHA-256 指纹，不自动信任密钥变化 |
+| `selectedOptionalIds` | {} | 按地址记录主动选择的可选模组 ID 数组 |
+| `probeTimeoutMillis` | 3500 | 清单请求超时，允许 500 到 60000 毫秒 |
+| `parallelism` / `retries` | 4 / 3 | 并行下载数和失败后重试次数 |
+| `bytesPerSecond` | 0 | 客户端总限速，单位 B/s，0 不限速 |
+| `maxDownloadBytes` | 17179869184 | 单次计划下载上限，默认 16 GiB |
+| `allowDeferred` | true | Windows 上遇到占用时允许退出后安装 |
+| `archiveBackups` | false | 另存备份 ZIP，始终保留被替换的原 JAR |
+| `rollbackOnNextLaunch` | false | 一次性撤销最近一次成功安装，完成后需要再启动一次 |
+
+自定义 HTTPS 入口可将下列字段合并进客户端配置。游戏使用 SRV 记录且同步服务在另一台主机时，也需显式指定。
+
+```json
+{
+  "requireHttps": true,
+  "endpoints": {
+    "play.example.org:25565": "https://sync.example.org/pack/automodsync/v1/manifest"
+  }
+}
+```
+
+## 排查
+
+- **没有出现同步界面，原版连接提示缺模组**。先核对游戏实例、服务端的授权数量、主机和端口。未绑定且未指定地址的服务器若无法响应探测，客户端会继续普通连接，以兼容未安装本模组的服务器。可配置完整端点，令探测失败直接显示错误。
+- **密钥变化**。停止安装，确认服务器是否更换身份。通过独立可信渠道核实新公钥后再更新 `trustedServers` 里对应的值。不要删除整个信任列表来忽略告警。
+- **客户端启动前就报错**。如果已有重复模组、坏 JAR、错误版本或缺失前置导致 NeoForge 无法启动到主菜单，本模组也没有运行机会。请先在干净实例中测试，或将有问题的旧文件移至实例外的备份目录。若刚做过安装，按[离线恢复说明](docs/RECOVERY.md)还原。
+- **第三方兼容性**。只依据可读取的元数据、显式冲突、版本范围和哈希作预检。权限未授予的前置不能下载。无法推断所有代码行为、第三方网络通道、服务端启动参数和未声明的冲突。实际入服仍须通过 NeoForge 检查。
+- **平台差异**。使用 Java 21 自带的 HTTP、加密和文件 API。Android 版启动器需要完整的相应模块、可写实例目录以及可用的 NeoForge。未测试的平台和启动器见[测试报告](docs/TEST_REPORT.md)。
+
+## 从源码构建
+
+准备 64 位 JDK 21，确保 `JAVA_HOME` 和 `PATH` 指向该 JDK。项目带 Gradle Wrapper 9.8.2，采用 ModDevGradle 2.0.150 的二进制构建模式。首次运行需要联网下载 NeoForge、Minecraft 开发依赖和测试库。构建产物位于 `build/libs/`。
+
+| 操作 | Windows PowerShell | Linux / macOS |
+| --- | --- | --- |
+| 构建并测试 | `.\gradlew.bat clean build` | `sh gradlew clean build` |
+| 运行独立服 GameTest | `.\gradlew.bat -Psmoke runGameTestServer` | `sh gradlew -Psmoke runGameTestServer` |
+| 开发客户端 | `.\gradlew.bat runClient` | `sh gradlew runClient` |
+| 开发独立服 | `.\gradlew.bat runServer` | `sh gradlew runServer` |
+
+GameTest 使用 `build/smoke-run/` 和回环端口 38566，临时配置只用于测试。发布请使用不带 `-Psmoke` 的常规构建。单元测试结果见 `build/reports/tests/test/index.html`。开发独立服需要按 Minecraft 自身要求阅读并接受相应许可。
+
+## 其他文档
+
+[管理指令、TLS 和代理](docs/SERVER.md) · [分类与依赖](docs/CATALOG.md) · [协议 v1](docs/PROTOCOL.md) · [备份与回滚](docs/RECOVERY.md) · [测试报告](docs/TEST_REPORT.md)
