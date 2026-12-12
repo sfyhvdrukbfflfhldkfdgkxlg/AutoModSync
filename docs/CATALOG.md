@@ -1,4 +1,4 @@
-# AutoModSync 1.1.0 模组分类与同步规则
+# AutoModSync 1.1 系列模组分类与同步规则
 
 按[版本下载页](VERSIONS.md)选择与 Minecraft 完整版本相符的双端 JAR。1.21 至 1.21.11 使用 Java 21，26.1 至 26.4 使用 Java 25。只有通过[清单签名与游戏版本校验](PROTOCOL.md)后，客户端才会比较本地文件。即使某个模组同时支持多个游戏版本，双端也必须运行相同版本的 Minecraft。
 

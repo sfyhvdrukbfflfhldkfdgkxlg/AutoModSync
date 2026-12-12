@@ -1,11 +1,11 @@
-# AutoModSync 1.1.0 下载
+# AutoModSync 下载
 
 **只安装与你的 Minecraft 完整版本一致的那一行。** 客户端与独立服务端需要相同的游戏版本和同一份 JAR。请先备份整合包，尤其是使用带 -beta 后缀的 NeoForge 时。表中列出构建所用的加载器版本。每个目标单独编译，不包含 Minecraft 或 NeoForge 本体。
 
 | Minecraft | NeoForge | Java | 双端 JAR |
 | --- | --- | --- | --- |
 | 1.21 | 21.0.167 | 21 | [AutoModSync-1.21-1.1.0.jar](https://github.com/sfyhvdrukbfflfhldkfdgkxlg/AutoModSync/raw/refs/heads/main/dist/AutoModSync-1.21-1.1.0.jar) |
-| 1.21.1 | 21.1.268 | 21 | [AutoModSync-1.21.1-1.1.0.jar](https://github.com/sfyhvdrukbfflfhldkfdgkxlg/AutoModSync/raw/refs/heads/main/dist/AutoModSync-1.21.1-1.1.0.jar) |
+| 1.21.1 | 21.1.265 起，限 21.1 系列 | 21 | [AutoModSync-1.21.1-1.1.1.jar](https://github.com/sfyhvdrukbfflfhldkfdgkxlg/AutoModSync/raw/refs/heads/main/dist/AutoModSync-1.21.1-1.1.1.jar) |
 | 1.21.2 | 21.2.1-beta | 21 | [AutoModSync-1.21.2-1.1.0.jar](https://github.com/sfyhvdrukbfflfhldkfdgkxlg/AutoModSync/raw/refs/heads/main/dist/AutoModSync-1.21.2-1.1.0.jar) |
 | 1.21.3 | 21.3.100 | 21 | [AutoModSync-1.21.3-1.1.0.jar](https://github.com/sfyhvdrukbfflfhldkfdgkxlg/AutoModSync/raw/refs/heads/main/dist/AutoModSync-1.21.3-1.1.0.jar) |
 | 1.21.4 | 21.4.161 | 21 | [AutoModSync-1.21.4-1.1.0.jar](https://github.com/sfyhvdrukbfflfhldkfdgkxlg/AutoModSync/raw/refs/heads/main/dist/AutoModSync-1.21.4-1.1.0.jar) |
@@ -23,6 +23,6 @@
 | 26.3 | 26.3.0.119 | 25 | [AutoModSync-26.3-1.1.0.jar](https://github.com/sfyhvdrukbfflfhldkfdgkxlg/AutoModSync/raw/refs/heads/main/dist/AutoModSync-26.3-1.1.0.jar) |
 | 26.4 | 26.4.0.24-beta | 25 | [AutoModSync-26.4-1.1.0.jar](https://github.com/sfyhvdrukbfflfhldkfdgkxlg/AutoModSync/raw/refs/heads/main/dist/AutoModSync-26.4-1.1.0.jar) |
 
-[文件校验值](../dist/SHA256SUMS.txt) · [已验证的功能与限制](TEST_1.1.0.md) · [安装步骤](../README.md)
+[文件校验值](../dist/SHA256SUMS.txt) · [1.1.1 兼容性测试](TEST_1.1.1.md) · [1.1.0 多版本测试](TEST_1.1.0.md) · [安装步骤](../README.md)
 
 游戏升级后需重新选择 AutoModSync 及对应版本的整合包。客户端不会跨游戏版本安装模组。仅 1.21.1 支持与 1.0.0 的清单互通。尚未发布的游戏版本、快照、预发布版与 RC 版没有列入兼容范围。

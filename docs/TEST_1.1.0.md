@@ -47,7 +47,7 @@
 
 通过 `tools/CheckManifests.java` 隔离加载 18 份 1.1.0 发行 JAR 和原始 1.0.0，以 Ed25519 实际签发并互验 361 组客户端和服务端清单。同版本的 21 组均接受，包含旧版 1.21.1 双向兼容。跨版本的 340 组均拒绝。此处测的是清单互验，不等于运行了 361 次游戏连接。
 
-在仓库根目录可用 JDK 25 执行 `java -cp <gson-2.10.1.jar的路径> tools/CheckManifests.java dist` 重现互验。该工具仅适用于自己构建或信任的模组包。各目标完整构建命令见 [README](../README.md)。
+在 [1.1.0 对应的提交](https://github.com/sfyhvdrukbfflfhldkfdgkxlg/AutoModSync/tree/3512b1aa5792706c70d0f4fbe1dced2d501f357a) 根目录可用 JDK 25 执行 `java -cp <gson-2.10.1.jar的路径> tools/CheckManifests.java dist` 重现互验。该工具会枚举指定目录的全部发行包，新增版本后组合数会增加。仅使用自己构建或信任的模组包。各目标完整构建命令见 [README](../README.md)。
 
 ## 测试边界
 

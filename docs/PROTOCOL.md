@@ -1,4 +1,4 @@
-# AutoModSync 1.1.0 同步协议
+# AutoModSync 1.1 系列同步协议
 
 同步服务使用独立于 Minecraft 的端口。客户端与独立服务端应从[版本下载页](VERSIONS.md)选择同一份 NeoForge 双端 JAR。Minecraft 1.21 至 1.21.11 使用 Java 21，26.1 至 26.4 使用 Java 25。
 

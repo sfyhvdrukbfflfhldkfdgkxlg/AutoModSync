@@ -1,4 +1,4 @@
-# AutoModSync 1.1.0 独立服管理
+# AutoModSync 1.1 系列独立服管理
 
 ## 首次开服
 

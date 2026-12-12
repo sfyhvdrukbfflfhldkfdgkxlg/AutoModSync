@@ -1,6 +1,6 @@
 <img src="src/main/resources/automodsync.png" width="88" height="88" alt="AutoModSync">
 
-# AutoModSync 1.1.0
+# AutoModSync
 
 Minecraft Java Edition · NeoForge · 1.21 至 1.21.11 使用 Java 21 · 26.1 至 26.4 使用 Java 25
 
@@ -12,7 +12,9 @@ Minecraft Java Edition · NeoForge · 1.21 至 1.21.11 使用 Java 21 · 26.1 �
 
 ## 安装
 
-**先看启动器显示的完整游戏版本，再选一份 JAR，客户端和独立服都安装这一份。** 例如 Minecraft 1.21 使用 `AutoModSync-1.21-1.1.0.jar`，1.21.1 使用 `AutoModSync-1.21.1-1.1.0.jar`。先退出游戏，将旧的 AutoModSync 移到实例外备份，然后把所选 JAR 放进 `mods/`。不要同时安装不同版本，或把整个下载包放入游戏。
+**Minecraft 1.21.1 请下载 [AutoModSync 1.1.1 双端 JAR](https://github.com/sfyhvdrukbfflfhldkfdgkxlg/AutoModSync/raw/refs/heads/main/dist/AutoModSync-1.21.1-1.1.1.jar)**。该补丁把 NeoForge 最低版本从 21.1.268 降至 21.1.265，适用范围为 `[21.1.265,21.2)`，使用 Java 21。[查看兼容性测试](docs/TEST_1.1.1.md)
+
+其他游戏版本仍使用各自的 1.1.0 构建，例如 Minecraft 1.21 使用 `AutoModSync-1.21-1.1.0.jar`。先退出游戏并关闭服务端，将旧的 AutoModSync 移到实例外备份，再把匹配的同一份 JAR 放进双端各自的 `mods/`。不要同时安装不同版本，或把整个下载包放入游戏。
 
 ### 服主
 
