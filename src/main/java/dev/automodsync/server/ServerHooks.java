@@ -5,7 +5,6 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.network.chat.Component;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -87,16 +86,15 @@ public final class ServerHooks {
     }
 
     private static RequiredArgumentBuilder<CommandSourceStack, String> modId() {
-        return argument("modid", StringArgumentType.word()).suggests((ctx, builder) -> {
+        return argument("modid", StringArgumentType.word()).suggests(CommandAccess.suggestions(() -> {
             Session session = active;
-            List<String> ids = session == null ? List.of() : session.sync.ids();
-            return SharedSuggestionProvider.suggest(ids, builder);
-        });
+            return session == null ? List.of() : session.sync.ids();
+        }));
     }
 
     @SubscribeEvent
     public static void commands(RegisterCommandsEvent event) {
-        var root = literal("automodsync").requires(source -> source.hasPermission(4))
+        var root = literal("automodsync").requires(CommandAccess.owners())
             .then(literal("reload").executes(ctx -> queue(ctx, server -> {
                 server.reload();
                 return List.of(server.status());
@@ -108,12 +106,11 @@ public final class ServerHooks {
             .then(literal("status").executes(ctx -> queue(ctx, server -> List.of(server.status()))))
             .then(literal("list").executes(ctx -> queue(ctx, server -> server.list(1)))
                 .then(argument("page", IntegerArgumentType.integer(1))
-                    .suggests((ctx, builder) -> {
+                    .suggests(CommandAccess.suggestions(() -> {
                         Session session = active;
                         int pages = session == null ? 1 : session.sync.pages();
-                        return SharedSuggestionProvider.suggest(IntStream.rangeClosed(1, pages)
-                            .mapToObj(n -> String.valueOf(n)).toList(), builder);
-                    })
+                        return IntStream.rangeClosed(1, pages).mapToObj(n -> String.valueOf(n)).toList();
+                    }))
                     .executes(ctx -> queue(ctx, server -> server.list(IntegerArgumentType.getInteger(ctx, "page"))))))
             .then(literal("info").then(modId().executes(ctx -> queue(ctx, server ->
                 List.of(server.info(StringArgumentType.getString(ctx, "modid")))))));

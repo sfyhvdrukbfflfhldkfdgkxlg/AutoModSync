@@ -1,20 +1,22 @@
-# AutoModSync 1.0.0
+<img src="src/main/resources/automodsync.png" width="88" height="88" alt="AutoModSync">
 
-Minecraft Java Edition 1.21.1 · NeoForge 21.1 · Java 21
+# AutoModSync 1.1.0
+
+Minecraft Java Edition · NeoForge · 1.21 至 1.21.11 使用 Java 21 · 26.1 至 26.4 使用 Java 25
 
 玩家加入独立服务器时，AutoModSync 先从独立的同步接口取得签名清单，在本机比较 JAR、版本和依赖。需要变更时，玩家可以核对内容并授权。下载和校验全部完成后才安装。退出并重新打开同一游戏实例，客户端会尝试重新连接一次。
 
-[下载双端 JAR](https://github.com/sfyhvdrukbfflfhldkfdgkxlg/AutoModSync/raw/refs/heads/main/dist/AutoModSync-1.21.1-1.0.0.jar) · [校验 SHA-256](dist/SHA256SUMS.txt) · [管理指令](docs/SERVER.md) · [测试报告](docs/TEST_REPORT.md)
+[按游戏版本下载](docs/VERSIONS.md) · [校验 SHA-256](dist/SHA256SUMS.txt) · [管理指令](docs/SERVER.md) · [多版本测试报告](docs/TEST_1.1.0.md)
 
 ![客户端下载进度](docs/screenshots/download.png)
 
 ## 安装
 
-**客户端和独立服使用同一个 `AutoModSync-1.21.1-1.0.0.jar`。** 本次构建及联调采用 NeoForge 21.1.268。建议双端使用相同版本。只把这一个 JAR 放进各自游戏实例的 `mods/`。不必解压 JAR，也不要把源码压缩包、测试文件、完整发布包或配置目录放入 `mods/`。
+**先看启动器显示的完整游戏版本，再选一份 JAR，客户端和独立服都安装这一份。** 例如 Minecraft 1.21 使用 `AutoModSync-1.21-1.1.0.jar`，1.21.1 使用 `AutoModSync-1.21.1-1.1.0.jar`。先退出游戏，将旧的 AutoModSync 移到实例外备份，然后把所选 JAR 放进 `mods/`。不要同时安装不同版本，或把整个下载包放入游戏。
 
 ### 服主
 
-1. 使用 Java 21 启动已经配置好的 NeoForge 1.21.1 独立服。首次启动会生成 `config/automodsync/server.json` 和私钥文件 `signing.key`，请保密并离线备份私钥。
+1. 使用对应的 Java 版本启动已配置的 NeoForge 独立服。首次启动会生成 `config/automodsync/server.json` 和私钥文件 `signing.key`，请保密并离线备份私钥。
 2. 默认监听所有 IPv4 接口的 TCP 25566，初始没有授权任何 JAR。游戏登录白名单不会限制该接口。只对有分发许可且确认适合玩家安装的文件授权。服务端管理、反作弊、密钥相关的模组应保持不公开。
 3. 运行 `/automodsync list` 和 `/automodsync info <模组ID>` 查看分类。将需要分发的模组和必要前置逐个加入白名单，例如先运行 `/automodsync whitelist add examplelib`，再运行 `/automodsync whitelist add examplemod`。请换成实际 ID。也可编辑配置后执行 `/automodsync reload`。
 4. 用 `/automodsync status` 检查分发数量、告警与公钥指纹。通过其他可信渠道向玩家发布完整的 64 位公钥指纹。默认地址为游戏主机的 `http://主机:25566/automodsync/v1/manifest`。如使用自定义地址或 HTTPS，请参阅[服务端管理](docs/SERVER.md)。
@@ -69,11 +71,11 @@ Minecraft Java Edition 1.21.1 · NeoForge 21.1 · Java 21
 - **密钥变化**。停止安装，确认服务器是否更换身份。通过独立可信渠道核实新公钥后再更新 `trustedServers` 里对应的值。不要删除整个信任列表来忽略告警。
 - **客户端启动前就报错**。如果已有重复模组、坏 JAR、错误版本或缺失前置导致 NeoForge 无法启动到主菜单，本模组也没有运行机会。请先在干净实例中测试，或将有问题的旧文件移至实例外的备份目录。若刚做过安装，按[离线恢复说明](docs/RECOVERY.md)还原。
 - **第三方兼容性**。只依据可读取的元数据、显式冲突、版本范围和哈希作预检。权限未授予的前置不能下载。无法推断所有代码行为、第三方网络通道、服务端启动参数和未声明的冲突。实际入服仍须通过 NeoForge 检查。
-- **平台差异**。使用 Java 21 自带的 HTTP、加密和文件 API。Android 版启动器需要完整的相应模块、可写实例目录以及可用的 NeoForge。未测试的平台和启动器见[测试报告](docs/TEST_REPORT.md)。
+- **平台差异**。使用对应 JDK 自带的 HTTP、加密和文件 API。Android 版启动器需要完整的相应模块、可写实例目录以及可用的 NeoForge。未测试的平台和启动器见[多版本测试](docs/TEST_1.1.0.md) · [原版 1.0.0 测试](docs/TEST_REPORT.md)。
 
 ## 从源码构建
 
-准备 64 位 JDK 21，确保 `JAVA_HOME` 和 `PATH` 指向该 JDK。项目带 Gradle Wrapper 9.8.2，采用 ModDevGradle 2.0.150 的二进制构建模式。首次运行需要联网下载 NeoForge、Minecraft 开发依赖和测试库。构建产物位于 `build/libs/`。
+使用对应的 64 位 JDK 21 或 25。项目带 Gradle Wrapper 9.8.2 和 ModDevGradle 2.0.150。默认目标是 1.21.1，其他版本通过 `-Pmc` 选择，例如 `.\gradlew.bat "-Pmc=1.21" clean build` 和 `sh gradlew -Pmc=26.4 clean build`。支持的目标及对应 NeoForge 版本列在 [targets.json](gradle/targets.json)。首次构建需要联网。产物位于 `build/targets/<游戏版本>/libs/`。
 
 | 操作 | Windows PowerShell | Linux / macOS |
 | --- | --- | --- |
@@ -82,8 +84,12 @@ Minecraft Java Edition 1.21.1 · NeoForge 21.1 · Java 21
 | 开发客户端 | `.\gradlew.bat runClient` | `sh gradlew runClient` |
 | 开发独立服 | `.\gradlew.bat runServer` | `sh gradlew runServer` |
 
-GameTest 使用 `build/smoke-run/` 和回环端口 38566，临时配置只用于测试。发布请使用不带 `-Psmoke` 的常规构建。单元测试结果见 `build/reports/tests/test/index.html`。开发独立服需要按 Minecraft 自身要求阅读并接受相应许可。
+GameTest 使用 `build/gametest/<游戏版本>/smoke-run/` 和回环端口 38566，临时配置只用于测试。发布请使用不带 `-Psmoke` 的常规构建。单元测试结果见 `build/targets/<游戏版本>/reports/tests/test/index.html`。开发独立服需要按 Minecraft 自身要求阅读并接受相应许可。
 
 ## 其他文档
 
-[管理指令、TLS 和代理](docs/SERVER.md) · [分类与依赖](docs/CATALOG.md) · [协议 v1](docs/PROTOCOL.md) · [备份与回滚](docs/RECOVERY.md) · [测试报告](docs/TEST_REPORT.md)
+[管理指令、TLS 和代理](docs/SERVER.md) · [分类与依赖](docs/CATALOG.md) · [同步协议](docs/PROTOCOL.md) · [备份与回滚](docs/RECOVERY.md) · [多版本测试](docs/TEST_1.1.0.md) · [原版 1.0.0 测试](docs/TEST_REPORT.md)
+
+## 图标许可
+
+同步图标采用 Microsoft [Fluent Emoji](https://github.com/microsoft/fluentui-emoji/tree/main/assets/Counterclockwise%20arrows%20button) 的 Counterclockwise Arrows Button 3D 原图。© Microsoft Corporation。[MIT 许可](src/main/resources/LICENSE-FluentEmoji.txt)随 JAR 分发，仅适用于图标。

@@ -1,5 +1,6 @@
 package dev.automodsync.catalog;
 
+import dev.automodsync.BuildTarget;
 import dev.automodsync.Protocol.Artifact;
 import dev.automodsync.Protocol.Dependency;
 import org.apache.maven.artifact.versioning.DefaultArtifactVersion;
@@ -174,6 +175,12 @@ public final class Catalog {
         if (!Collections.disjoint(all, policy.blacklist)) return "blacklisted";
         if (!Collections.disjoint(all, policy.serverOnly)) return "server-only";
         if (file.mods().keySet().stream().anyMatch(id -> byId.get(id).size() != 1)) return "duplicate";
+        for (Dependency dep : file.dependencies()) {
+            if (dep.id().equals("minecraft") && !(dep.incompatible() && dep.optional()) &&
+                    matches(BuildTarget.MINECRAFT, dep.range()) == dep.incompatible()) {
+                return "incompatible with Minecraft " + BuildTarget.MINECRAFT;
+            }
+        }
         return null;
     }
 
@@ -239,6 +246,9 @@ public final class Catalog {
             finalFiles.add(local.artifact);
         }
         projected.putAll(versionsOf(finalFiles));
+        // Prefer the real loader version. The build target also covers scans without a running loader.
+        projected.put("minecraft",runtimeVersions.getOrDefault("minecraft",BuildTarget.MINECRAFT));
+        projected.put("neoforge",runtimeVersions.getOrDefault("neoforge",BuildTarget.NEOFORGE));
         for (Artifact file : finalFiles) {
             for (Dependency dep : file.dependencies()) {
                 String version = projected.get(dep.id());

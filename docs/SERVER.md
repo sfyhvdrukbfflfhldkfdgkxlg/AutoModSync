@@ -1,8 +1,8 @@
-# AutoModSync 独立服管理
+# AutoModSync 1.1.0 独立服管理
 
 ## 首次开服
 
-1. 在 Minecraft Java 1.21.1、NeoForge 独立服务端的 `mods/` 放入 AutoModSync。使用 Java 21 启动，等控制台出现 `AutoModSync HTTP` 或 `AutoModSync HTTPS`。客户端安装同一份 JAR。
+1. 从[版本下载页](VERSIONS.md)选择与 Minecraft 完整版本一致的 AutoModSync JAR，放入 NeoForge 独立服务端的 `mods/`。客户端安装同一份 JAR。每个实例只保留一份 AutoModSync。Minecraft 1.21 至 1.21.11 使用 Java 21，26.1 至 26.4 使用 Java 25。启动后等控制台出现 `AutoModSync HTTP` 或 `AutoModSync HTTPS`。
 2. 查看 `config/automodsync/server.json`。默认监听所有 IPv4 网卡的 TCP 25566 端口，**初始分发清单为空**。只在确认有权分发后，逐一授权模组和前置依赖。此接口在游戏登录前工作，能访问它的人均可下载已发布文件。Minecraft 玩家白名单不会限制下载。
 3. 在游戏中用 4 级管理员账号执行下列指令。控制台输入时去掉开头的 `/`。将示例中的 ID 换成实际的模组 ID，输入时可按 Tab 补全。
 
@@ -15,6 +15,12 @@
 ```
 
 4. 确认清单、依赖警告和监听端口。通过独立可信渠道向玩家公布 `status` 中 64 位十六进制 Ed25519 公钥 SHA-256 指纹。默认客户端向游戏地址同一主机的 `http://主机:25566/automodsync/v1/manifest` 发起预检。自定义地址见下文。
+
+## 升级与多版本部署
+
+仅 Minecraft 1.21.1 分支沿用协议 1，可与 AutoModSync 1.0.0 交换清单。其他分支采用协议 2，并在签名清单中写入游戏版本。所有分支继续使用 `/automodsync/v1/`，保留原反向代理路径即可。详见[同步协议](PROTOCOL.md)。
+
+同一主机运行多个实例时，请为每个实例分配独立同步端口或代理路径，并在客户端 `endpoints` 中按游戏地址和游戏端口分别指定清单。出现 `Minecraft version mismatch` 时，先核对玩家实例和服务端的完整版本，再检查端点是否指向正确的实例。升级游戏时请停服备份，更新双端的 Minecraft、NeoForge、AutoModSync 和整合包，再重启并核查清单。
 
 ## 管理指令
 
@@ -54,7 +60,7 @@
 | `clientOnly` | `[]` | 标记客户端专用。单独标记不会发布，配合白名单可选发布，配合 `forced` 按必需发布。 |
 | `optional` | `[]` | 授权玩家自选。被必需模组依赖时可提升为必需。 |
 
-各列表填写模组 ID，例如 `["examplemod", "examplelib"]`。多 ID JAR 的所有顶层 ID 均需授权。内嵌模组命中黑名单、服务端专用或受保护 ID 时整包禁止分发。检测到重复 ID、明确仅服务端运行、无法安全读取的文件也会被拦截。依赖关系不会自动授予分发权限，缺少前置时请查看日志和 `info`。仅客户端适用的 JAR 必须先确认能安全放在该独立服的 `mods/` 中。
+各列表填写模组 ID，例如 `["examplemod", "examplelib"]`。多 ID JAR 的所有顶层 ID 均需授权。内嵌模组命中黑名单、服务端专用或受保护 ID 时整包禁止分发。检测到重复 ID、明确仅服务端运行、声明与当前 Minecraft 版本不兼容或无法安全读取的文件也会被拦截。依赖关系不会自动授予分发权限，缺少前置时请查看日志和 `info`。仅客户端适用的 JAR 必须先确认能安全放在该独立服的 `mods/` 中。详见[模组分类与同步规则](CATALOG.md)。
 
 ## HTTPS 接入
 

@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "function": "automodsync:signed_catalog",
+  "environment": "minecraft:default",
+  "structure": "automodsync:smoke",
+  "max_ticks": 100000,
+  "required": true
+}

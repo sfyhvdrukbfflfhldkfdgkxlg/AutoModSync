@@ -1,6 +1,7 @@
 package dev.automodsync.catalog;
 
 import dev.automodsync.Protocol;
+import dev.automodsync.BuildTarget;
 import dev.automodsync.Protocol.Artifact;
 import dev.automodsync.Protocol.Dependency;
 import dev.automodsync.catalog.Catalog.*;
@@ -141,7 +142,7 @@ class CatalogTest {
         assertEquals(2, complete.files().size());
         assertTrue(complete.files().stream().noneMatch(local -> local.artifact().optional()));
         assertTrue(complete.warnings().isEmpty());
-        Protocol.validate(new Protocol.Manifest(1,"Example",1234L,"",
+        Protocol.validate(new Protocol.Manifest(Protocol.VERSION,"Example",1234L,"",
                 complete.files().stream().map(Local::artifact).toList(), complete.warnings()));
     }
 
@@ -198,6 +199,31 @@ class CatalogTest {
         var next = artifact("modpack","2","new",false, new Dependency("util","*",false));
         var plan = Catalog.plan(local(old),List.of(next), Set.of(), Map.of("util","1"));
         assertEquals(1,plan.conflicts().size());
+    }
+
+    @Test void rejectWrongGameAtPublicationAndBeforeClientDownload() throws Exception {
+        String other = BuildTarget.MINECRAFT.equals("1.21") ? "1.21.1" : "1.21";
+        Path wrong = write("wrong.jar",mod("wronggame","1") + """
+                [[dependencies.wronggame]]
+                modId="minecraft"
+                versionRange="[%s]"
+                """.formatted(other),Map.of());
+        write("matching.jar",mod("matching","1") + """
+                [[dependencies.matching]]
+                modId="minecraft"
+                versionRange="[%s]"
+                """.formatted(BuildTarget.MINECRAFT),Map.of());
+        Publication signed = Catalog.publish(Catalog.scan(dir),policy(Set.of("matching","wronggame")));
+        assertEquals(1,signed.files().size());
+        assertTrue(signed.files().getFirst().artifact().mods().containsKey("matching"));
+        assertTrue(signed.classifications().get("wronggame").contains(BuildTarget.MINECRAFT));
+        Plan blocked = Catalog.plan(EMPTY,List.of(Catalog.inspect(wrong).artifact()),Set.of());
+        assertEquals(1,blocked.conflicts().size());
+        assertTrue(blocked.conflicts().getFirst().contains("minecraft"));
+        Artifact actualLoader = artifact("loadercheck","1","a",false,
+                new Dependency("neoforge","[" + BuildTarget.NEOFORGE + "]",false));
+        assertTrue(Catalog.plan(EMPTY,List.of(actualLoader),Set.of()).conflicts().isEmpty());
+        assertFalse(Catalog.plan(EMPTY,List.of(actualLoader),Set.of(),Map.of("neoforge","0")).conflicts().isEmpty());
     }
 
     @Test void nestedServerOnlyEntryPointStopsForcedPublication() throws Exception {

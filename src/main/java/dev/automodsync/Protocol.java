@@ -13,7 +13,10 @@ import java.util.regex.Pattern;
 /** Both ends sign and verify the original UTF-8 body. Never reserialize before verification. */
 public final class Protocol {
     private Protocol() {}
-    public static final int VERSION = 1;
+    // The original unversioned-game manifest was shipped only for Minecraft 1.21.1.
+    // Other targets use wire version 2 so a legacy client cannot ignore the new field.
+    private static final String LEGACY_GAME = "1.21.1";
+    public static final int VERSION = LEGACY_GAME.equals(BuildTarget.MINECRAFT) ? 1 : 2;
     public static final int MAX_BODY = 12 * 1024 * 1024;
     public static final Gson GSON = new GsonBuilder().disableHtmlEscaping().create();
     public static final String PREFIX = "/automodsync/v1/";
@@ -30,7 +33,12 @@ public final class Protocol {
                         String sha256, boolean optional) { this(mods,dependencies,size,sha256,optional,Map.of()); }
     }
     public record Manifest(int protocol, String serverName, long generatedAt, String baseUrl,
-                           List<Artifact> files, List<String> warnings) {}
+                           List<Artifact> files, List<String> warnings, String minecraftVersion) {
+        public Manifest(int protocol, String serverName, long generatedAt, String baseUrl,
+                        List<Artifact> files, List<String> warnings) {
+            this(protocol,serverName,generatedAt,baseUrl,files,warnings,BuildTarget.MINECRAFT);
+        }
+    }
     public record Envelope(String payload, String publicKey, String signature) {}
     public record Verified(Manifest manifest, String fingerprint) {}
 
@@ -81,7 +89,16 @@ public final class Protocol {
     }
 
     public static void validate(Manifest m) throws IOException {
-        require(m != null && m.protocol() == VERSION, "Incompatible protocol");
+        require(m != null && (m.protocol()==1 || m.protocol()==2), "Incompatible protocol");
+        String game=m.minecraftVersion();
+        if (m.protocol()==1) {
+            require(game==null || LEGACY_GAME.equals(game), "Invalid legacy Minecraft version");
+            game=LEGACY_GAME;
+        }
+        require(safe(game,64) && !game.isBlank(), "Missing or invalid Minecraft version");
+        require(BuildTarget.MINECRAFT.equals(game),
+                "Minecraft version mismatch (server " + game + ", client " + BuildTarget.MINECRAFT + ")");
+        require(m.protocol()==VERSION, "Incompatible protocol");
         require(safe(m.serverName(),128) && !m.serverName().isBlank(), "Bad server name");
         require(safe(m.baseUrl(),2048), "Invalid download URL");
         if (!m.baseUrl().isEmpty()) {

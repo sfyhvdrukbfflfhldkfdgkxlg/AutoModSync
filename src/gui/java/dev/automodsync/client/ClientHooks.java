@@ -117,7 +117,7 @@ public final class ClientHooks {
         if (pending!=null && System.nanoTime()-pending.started>500_000_000L) {
             var mc=Minecraft.getInstance();
             event.getGuiGraphics().drawCenteredString(mc.font,Component.translatable("ams.probing"),
-                    event.getScreen().width/2,5,0x9fe3dc);
+                    event.getScreen().width/2,5,0xff9fe3dc);
         }
     }
 

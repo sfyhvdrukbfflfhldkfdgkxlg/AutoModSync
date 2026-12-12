@@ -4,13 +4,69 @@ plugins {
 }
 
 group = 'dev.automodsync'
-version = '1.0.0'
-base.archivesName = 'AutoModSync-1.21.1'
-java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+version = '1.1.0'
+def targets = new groovy.json.JsonSlurper().parse(file('gradle/targets.json'))
+def mc = providers.gradleProperty('mc').getOrElse('1.21.1')
+if (!targets.containsKey(mc)) throw new GradleException("Unknown Minecraft target: $mc. Choose from ${targets.keySet()}")
+def neo = targets[mc]
+def modern = mc.startsWith('26.')
+def patch = modern ? 100 : mc == '1.21' ? 0 : mc.tokenize('.').last().toInteger()
+def jdk = modern ? 25 : 21
+def permissions = mc == '26.4' ? 'commandPermissions' : patch >= 11 ? 'modernPermissions' : 'legacyPermissions'
+def testGeneration = patch >= 5 ? 'modern' : 'legacy'
+base.archivesName = "AutoModSync-$mc"
+def profile = project.hasProperty('smoke') ? 'gametest' : 'targets'
+layout.buildDirectory = layout.projectDirectory.dir("build/$profile/$mc")
+java.toolchain.languageVersion = JavaLanguageVersion.of(jdk)
 repositories { mavenCentral() }
 
+// Keep the UI state machine in one place. Only the game-facing calls vary.
+def gui = tasks.register('generateClientSources', Sync) {
+    inputs.property('minecraft', mc)
+    from 'src/gui/java'
+    into layout.buildDirectory.dir('generated/client')
+    filteringCharset = 'UTF-8'
+    filter { String line ->
+        if (patch >= 9) line = line.replace('Screen.hasShiftDown()', 'mc.hasShiftDown()')
+        if (modern) {
+            line = line.replace('GuiGraphics g', 'GuiGraphicsExtractor g')
+                .replace('gui.GuiGraphics;', 'gui.GuiGraphicsExtractor;')
+                .replace('.drawString(', '.text(').replace('.drawCenteredString(', '.centeredText(')
+                .replace('renderBackground(', 'extractBackground(').replace('render(', 'extractRenderState(')
+            if (mc in ['26.2', '26.3', '26.4']) {
+                for (def owner : ['mc', 'minecraft']) {
+                    line = line.replace(owner + '.screen', owner + '.gui.screen()')
+                        .replace(owner + '.setScreen(', owner + '.gui.setScreen(')
+                        .replace(owner + '.getOverlay()', owner + '.gui.overlay()')
+                }
+            }
+            if (mc == '26.4') {
+                line = line.replace('GuiGraphicsExtractor g,int mx,int my,float delta)', 'GuiGraphicsExtractor g)')
+                    .replace('(g,mx,my,delta)', '(g)')
+            }
+        }
+        return line
+    }
+}
+def constants = tasks.register('generateBuildTarget', Copy) {
+    def values = [minecraft: mc, neo: neo, modVersion: project.version.toString()]
+    inputs.properties(values)
+    from 'src/target'
+    into layout.buildDirectory.dir('generated/target')
+    expand values
+}
+sourceSets.main.java.srcDir gui
+sourceSets.main.java.srcDir constants
+sourceSets.main.java.srcDir "src/$permissions/java"
+tasks.named('processResources') {
+    def rangeEnd = modern ? "26.${mc.tokenize('.')[1].toInteger()+1}" : "21.${patch+1}"
+    def values = [minecraft: mc, neoRange: "[$neo,$rangeEnd)".toString(), modVersion: project.version.toString(), jdk: jdk]
+    inputs.properties(values)
+    filesMatching(['META-INF/neoforge.mods.toml', 'automodsync.mixins.json']) { expand(values) }
+}
+
 neoForge {
-    enable { version = '21.1.268'; disableRecompilation = true }
+    enable { version = neo; disableRecompilation = true }
     runs {
         client { client() }
         if (project.hasProperty('smoke')) {
@@ -37,7 +93,7 @@ dependencies {
 
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
-    options.release = 21
+    options.release = jdk
 }
 tasks.named('test') {
     useJUnitPlatform()
@@ -45,13 +101,18 @@ tasks.named('test') {
     testLogging { events 'passed', 'skipped', 'failed'; exceptionFormat = 'full' }
 }
 tasks.named('jar') {
-    manifest { attributes 'Implementation-Version': project.version }
+    manifest { attributes 'Implementation-Version': project.version, 'Minecraft-Version': mc, 'NeoForge-Version': neo }
+    if (project.hasProperty('smoke')) archiveClassifier = 'gametest'
+    else exclude('dev/automodsync/smoke/**', 'data/automodsync/structure/smoke.nbt',
+            'data/automodsync/test_instance/signed_catalog.json')
     reproducibleFileOrder = true
     preserveFileTimestamps = false
 }
 if (project.hasProperty('smoke')) {
     sourceSets.main.java.srcDir 'src/gametest/java'
     sourceSets.main.resources.srcDir 'src/gametest/resources'
+    sourceSets.main.java.srcDir "src/gametest/$testGeneration/java"
+    sourceSets.main.resources.srcDir "src/gametest/$testGeneration/resources"
     tasks.named('runGameTestServer').configure {
         doFirst {
             def dir = layout.buildDirectory.dir('smoke-run/config/automodsync').get().asFile

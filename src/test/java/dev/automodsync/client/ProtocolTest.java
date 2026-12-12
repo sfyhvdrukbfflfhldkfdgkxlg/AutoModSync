@@ -1,5 +1,6 @@
 package dev.automodsync.client;
 import com.sun.net.httpserver.HttpServer;
+import dev.automodsync.BuildTarget;
 import dev.automodsync.Protocol;
 import dev.automodsync.Protocol.*;
 import org.junit.jupiter.api.*;
@@ -17,8 +18,44 @@ class ProtocolTest {
     private final long now=System.currentTimeMillis();
     private KeyPair pair;
     @BeforeEach void keys() throws Exception { pair=KeyPairGenerator.getInstance("Ed25519").generateKeyPair(); }
-    Manifest manifest(long created) { return new Manifest(1,"River",created,"",List.of(),List.of()); }
+    Manifest manifest(long created) { return new Manifest(Protocol.VERSION,"River",created,"",List.of(),List.of()); }
     byte[] bytes(Envelope e) { return Protocol.GSON.toJson(e).getBytes(StandardCharsets.UTF_8); }
+
+    /** Simulate a correctly signed message emitted by another game build or a legacy server. */
+    private byte[] signedByPeer(int protocol, String minecraft) throws Exception {
+        var peer=new Manifest(protocol,"River",now,"",List.of(),List.of(),minecraft);
+        byte[] raw=Protocol.GSON.toJson(peer).getBytes(StandardCharsets.UTF_8);
+        var signer=Signature.getInstance("Ed25519");
+        signer.initSign(pair.getPrivate());
+        signer.update(raw);
+        var encoder=Base64.getEncoder();
+        return bytes(new Envelope(encoder.encodeToString(raw),encoder.encodeToString(pair.getPublic().getEncoded()),
+                encoder.encodeToString(signer.sign())));
+    }
+
+    @Test void signedManifestRequiresExactlyTheSameMinecraftBuild() throws Exception {
+        String pin=Protocol.fingerprint(pair.getPublic());
+        var local=Protocol.verify(bytes(Protocol.sign(manifest(now),pair)),pin,now).manifest();
+        assertEquals(BuildTarget.MINECRAFT,local.minecraftVersion());
+        assertEquals("1.21.1".equals(BuildTarget.MINECRAFT) ? 1 : 2,local.protocol());
+        for (String game : List.of("1.21","1.21.1","1.21.10","1.21.11","26.1","26.1.1","26.1.2","26.4","")) {
+            if (game.equals(BuildTarget.MINECRAFT)) continue;
+            byte[] other=signedByPeer("1.21.1".equals(game) ? 1 : 2,game);
+            assertThrows(IOException.class,() -> Protocol.verify(other,pin,now));
+        }
+        assertThrows(IOException.class,() -> Protocol.verify(signedByPeer(1,"1.21.2"),pin,now));
+        assertThrows(IOException.class,() -> Protocol.verify(signedByPeer(2,null),pin,now));
+        assertThrows(IOException.class,() -> Protocol.verify(signedByPeer(3,BuildTarget.MINECRAFT),pin,now));
+    }
+
+    @Test void onlyOriginalMinecraftTargetAcceptsUntaggedLegacyManifest() throws Exception {
+        byte[] legacy=signedByPeer(1,null);
+        if ("1.21.1".equals(BuildTarget.MINECRAFT)) {
+            assertEquals(1,Protocol.verify(legacy,null,now).manifest().protocol());
+        } else {
+            assertThrows(IOException.class,() -> Protocol.verify(legacy,null,now));
+        }
+    }
 
     @Test void signatureTamperPinMismatchAndFreshness() throws Exception {
         var good=Protocol.sign(manifest(now),pair);
@@ -35,13 +72,13 @@ class ProtocolTest {
     @Test void deniesProtectedDuplicateAndPathLikeIds() throws Exception {
         for (String id : List.of("automodsync","neoforge","../evil","bad/icon","invalid§6")) {
             var bad=new Artifact(Map.of(id,"1.0"),List.of(),25,"a".repeat(64),false);
-            assertThrows(IOException.class,() -> Protocol.validate(new Manifest(1,"River",now,"",List.of(bad),List.of())));
+            assertThrows(IOException.class,() -> Protocol.validate(new Manifest(Protocol.VERSION,"River",now,"",List.of(bad),List.of())));
         }
         var file=new Artifact(Map.of("river","1"),List.of(),1,"a".repeat(64),false);
-        assertThrows(IOException.class,() -> Protocol.validate(new Manifest(1,"River",now,"",List.of(file,file),List.of())));
+        assertThrows(IOException.class,() -> Protocol.validate(new Manifest(Protocol.VERSION,"River",now,"",List.of(file,file),List.of())));
         for (String url:List.of("file:///C:/","http://cdn.example.org/","https://user@host.tld/","https://host.tld/../",
                 "https://host.tld/%2e%2e/","https://host.tld/mods?a=/")) {
-            assertThrows(IOException.class,() -> Protocol.validate(new Manifest(1,"River",now,url,List.of(file),List.of())));
+            assertThrows(IOException.class,() -> Protocol.validate(new Manifest(Protocol.VERSION,"River",now,url,List.of(file),List.of())));
         }
     }
     @Test void configAndOneShotReconnect() throws Exception {

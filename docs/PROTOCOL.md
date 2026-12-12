@@ -1,6 +1,17 @@
-# AutoModSync 同步协议 v1
+# AutoModSync 1.1.0 同步协议
 
-本协议独立于 Minecraft 游戏端口。游戏版本固定为 1.21.1，NeoForge 使用 21.1 系列。服务端和客户端都需要 AutoModSync，清单中的 `protocol` 必须是整数 1。
+同步服务使用独立于 Minecraft 的端口。客户端与独立服务端应从[版本下载页](VERSIONS.md)选择同一份 NeoForge 双端 JAR。Minecraft 1.21 至 1.21.11 使用 Java 21，26.1 至 26.4 使用 Java 25。
+
+## 清单版本与兼容范围
+
+所有构建共用 HTTP 路径前缀 `/automodsync/v1/`。签名清单中的整数 `protocol` 决定如何读取内容。反向代理和外部文件服务均保留原路径。
+
+| Minecraft 构建目标 | `protocol` | `minecraftVersion` |
+| --- | --- | --- |
+| 1.21.1 | 1 | 新版写入 `"1.21.1"`。兼容 AutoModSync 1.0.0 省略该字段的清单，缺省按 1.21.1 处理。 |
+| [下载页](VERSIONS.md)中的其余版本 | 2 | 必须填写目标游戏的完整版本字符串，例如 `"1.21.11"`、`"26.1.2"`。 |
+
+客户端要求协议号和游戏版本同时匹配本地构建。游戏版本逐字比较，`26.1` 与 `26.1.2` 不互通。任何其他构建都拒绝协议 1，旧客户端也会拒绝协议 2。协议号未知、版本不匹配或协议 2 缺少版本时，客户端在扫描本地 JAR 和下载文件之前停止同步，不尝试降级协议。
 
 ## 发现与放行
 
@@ -22,18 +33,19 @@
 | `publicKey` | Ed25519 公钥的 X.509 SubjectPublicKeyInfo DER 字节的 Base64 |
 | `signature` | 对解码后的 payload 原始字节执行 Ed25519 签名，再 Base64 编码 |
 
-指纹为公钥 DER 的 SHA-256 小写十六进制。接收端解码公钥、比较已固定指纹，验证签名，最后解析 payload。验签前不要重新排版 JSON、调整键序或转换换行。以下为解码后的结构示意，示意哈希不对应实际文件。
+指纹为公钥 DER 的 SHA-256 小写十六进制。接收端解码公钥、比较已固定指纹，再用 Ed25519 验证原始清单字节。签名覆盖整个清单，包括协议号和游戏版本。验签前不要重新排版 JSON、调整键序或转换换行。通过后再解析清单，核对协议号、游戏版本、字段限制和时间戳。下面以 Minecraft 26.1.2 的协议 2 为例，时间戳与哈希仅用于说明结构。
 
 ```json
 {
-  "protocol": 1,
+  "protocol": 2,
+  "minecraftVersion": "26.1.2",
   "serverName": "Willow Lake",
   "generatedAt": 1797095200000,
   "baseUrl": "",
   "files": [
     {
       "mods": {"riversample": "1.1.0"},
-      "dependencies": [{"id": "minecraft", "range": "[1.21.1]", "incompatible": false, "optional": false}],
+      "dependencies": [{"id": "minecraft", "range": "[26.1.2]", "incompatible": false, "optional": false}],
       "size": 102820,
       "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
       "optional": false,
@@ -44,6 +56,7 @@
 }
 ```
 
+- `minecraftVersion` 最长 64 字符，所有 1.1.0 构建均写入此字段。单个模组声明的 Maven 版本范围只用于[依赖检查](CATALOG.md)，不能放宽双端游戏版本匹配条件。
 - `generatedAt` 为 Unix 毫秒时间戳。接受过去 24 小时至未来 5 分钟。服务端自动定期重签。签名只能证明来源和完整性，在窗口期内仍可能重放旧清单，公网部署建议启用 HTTPS。
 - `serverName` 最长 128 字符。`warnings` 最多 128 条，每条最长 256 字符。客户端会重新核对依赖，不以远端诊断作为授权依据。
 - `files` 最多 4096 个顶层 JAR。每项 `mods` 为该 JAR 声明的顶层 ID 与版本，最多 128 个。顶层 ID 及 SHA-256 不得重复。`provides` 列出内嵌模组 ID 和版本，最多 256 个。保留 ID 不能作为同步目标。

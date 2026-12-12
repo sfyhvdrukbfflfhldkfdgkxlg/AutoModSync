@@ -25,7 +25,7 @@ class PackScaleTest {
             if (i%2==0) local.add(new Catalog.Local(java.nio.file.Path.of("fixture"+i+".jar"),a));
         }
         long now=System.currentTimeMillis();
-        var manifest=new Manifest(1,"Scale",now,"",remote,List.of());
+        var manifest=new Manifest(Protocol.VERSION,"Scale",now,"",remote,List.of());
         var signed=Protocol.sign(manifest,KeyPairGenerator.getInstance("Ed25519").generateKeyPair());
         var verified=Protocol.verify(Protocol.GSON.toJson(signed).getBytes(StandardCharsets.UTF_8),null,now);
         var changes=Catalog.plan(new Catalog.Scan(local,List.of()),verified.manifest().files(),Set.of());
