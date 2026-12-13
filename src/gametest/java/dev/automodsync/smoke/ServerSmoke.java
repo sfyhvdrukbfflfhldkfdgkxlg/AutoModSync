@@ -39,6 +39,14 @@ public final class ServerSmoke {
             check(helper, node.getChild(name)!=null,"Missing command "+name);
         var source=server.createCommandSourceStack();
         var suggestions=dispatcher.getCompletionSuggestions(dispatcher.parse("automodsync wh",source));
+        String add="automodsync whitelist add ";
+        var bulk=dispatcher.parse(add+"*",source);
+        check(helper, !bulk.getReader().canRead() && bulk.getContext().getCommand()!=null,
+                "Cannot parse /automodsync whitelist add *");
+        var denied=dispatcher.parse("automodsync blacklist add *",source);
+        check(helper, denied.getReader().canRead() || denied.getContext().getCommand()==null,
+                "Wildcard must be restricted to whitelist add");
+        var bulkSuggestions=dispatcher.getCompletionSuggestions(dispatcher.parse(add,source));
         server.getCommands().performPrefixedCommand(source,"automodsync status");
         // GameTestServer can run thousands of ticks/second. Bound I/O by wall time independently.
         var http=CompletableFuture.supplyAsync(() -> {
@@ -59,9 +67,11 @@ public final class ServerSmoke {
             } catch (Exception error) { throw new CompletionException(error); }
         }).orTimeout(15,java.util.concurrent.TimeUnit.SECONDS);
         helper.succeedWhen(() -> {
-            check(helper, http.isDone() && suggestions.isDone(),"Awaiting HTTP and Brigadier");
+            check(helper, http.isDone() && suggestions.isDone() && bulkSuggestions.isDone(),"Awaiting HTTP and Brigadier");
             check(helper, suggestions.join().getList().stream().anyMatch(s -> s.getText().equals("whitelist")),
                     "Tab completion failed");
+            check(helper, bulkSuggestions.join().getList().stream().anyMatch(s -> s.getText().equals("*")),
+                    "Missing wildcard completion");
             check(helper, http.join().manifest().files().isEmpty(),"Default catalog must deny distribution");
         });
     }

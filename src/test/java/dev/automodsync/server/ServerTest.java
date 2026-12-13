@@ -22,6 +22,7 @@ import java.time.Duration;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Random;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
@@ -95,6 +96,53 @@ class ServerTest {
             assertThrows(IOException.class, () -> server.add("whitelist", "example"));
             assertTrue(ServerConfig.read(dir).blacklist.contains("example"));
             assertTrue(server.status().contains(pin));
+        }
+    }
+
+    @Test void bulkWhitelistUsesCurrentFilesAndSettingsAndPersistsOnlyConcreteIds() throws Exception {
+        Path mods = jar("existing").getParent();
+        Path blocked = jar("blocked");
+        var config = settings();
+        try (var reserved = new ServerSocket(0, 0, InetAddress.getByName("127.0.0.1"))) {
+            config.port = reserved.getLocalPort();
+        }
+        config.whitelist.add("existing");
+        config.clientOnly.addAll(List.of("blocked", "present", "future"));
+        config.save(dir);
+        try (var client = HttpClient.newHttpClient(); var server = new SyncServer(dir, mods)) {
+            server.reload();
+            var before = Protocol.verify(get(client, config.port, FileService.MANIFEST).body(),
+                    null, System.currentTimeMillis());
+            assertEquals(1, before.manifest().files().size());
+            // Both changes happened after the last scan, just before the operator ran the command.
+            config.blacklist.add("blocked");
+            config.save(dir);
+            Path present = jar("present");
+            jar("unknown");
+            assertTrue(server.whitelistAll().getFirst().contains("added=1"));
+            var saved = ServerConfig.read(dir);
+            assertEquals(Set.of("existing", "present"), saved.whitelist);
+            assertEquals(Set.of("blocked"), saved.blacklist);
+            var published = Protocol.verify(get(client, config.port, FileService.MANIFEST).body(),
+                    before.fingerprint(), System.currentTimeMillis());
+            assertEquals(2, published.manifest().files().size());
+            assertTrue(published.manifest().files().stream().anyMatch(file ->
+                    file.mods().containsKey("present") && file.optional()));
+            assertArrayEquals(Files.readAllBytes(present), get(client, config.port,
+                    FileService.FILES + Catalog.inspect(present).artifact().sha256()).body());
+            assertEquals(404, get(client, config.port,
+                    FileService.FILES + Catalog.inspect(blocked).artifact().sha256()).statusCode());
+            assertTrue(server.whitelistAll().getFirst().contains("added=0"));
+
+            Path future = jar("future");
+            server.reload();
+            var reloaded = Protocol.verify(get(client, config.port, FileService.MANIFEST).body(),
+                    before.fingerprint(), System.currentTimeMillis());
+            assertEquals(published.manifest().files(), reloaded.manifest().files());
+            assertEquals(404, get(client, config.port,
+                    FileService.FILES + Catalog.inspect(future).artifact().sha256()).statusCode());
+            assertTrue(server.whitelistAll().getFirst().contains("added=1"));
+            assertEquals(Set.of("existing", "present", "future"), ServerConfig.read(dir).whitelist);
         }
     }
 

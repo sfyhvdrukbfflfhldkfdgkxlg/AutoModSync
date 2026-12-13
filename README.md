@@ -6,21 +6,33 @@ Minecraft Java Edition · NeoForge · 1.21 至 1.21.11 使用 Java 21 · 26.1 �
 
 玩家加入独立服务器时，AutoModSync 先从独立的同步接口取得签名清单，在本机比较 JAR、版本和依赖。需要变更时，玩家可以核对内容并授权。下载和校验全部完成后才安装。退出并重新打开同一游戏实例，客户端会尝试重新连接一次。
 
-[按游戏版本下载](docs/VERSIONS.md) · [校验 SHA-256](dist/SHA256SUMS.txt) · [管理指令](docs/SERVER.md) · [多版本测试报告](docs/TEST_1.1.0.md)
+[按游戏版本下载](docs/VERSIONS.md) · [校验 SHA-256](dist/SHA256SUMS.txt) · [管理指令](docs/SERVER.md) · [1.1.2 测试报告](docs/TEST_1.1.2.md)
 
 ![客户端下载进度](docs/screenshots/download.png)
 
 ## 安装
 
-**Minecraft 1.21.1 请下载 [AutoModSync 1.1.1 双端 JAR](https://github.com/sfyhvdrukbfflfhldkfdgkxlg/AutoModSync/raw/refs/heads/main/dist/AutoModSync-1.21.1-1.1.1.jar)**。该补丁把 NeoForge 最低版本从 21.1.268 降至 21.1.265，适用范围为 `[21.1.265,21.2)`，使用 Java 21。[查看兼容性测试](docs/TEST_1.1.1.md)
+**Minecraft 1.21.1 请下载 [AutoModSync 1.1.2 双端 JAR](https://github.com/sfyhvdrukbfflfhldkfdgkxlg/AutoModSync/raw/refs/heads/main/dist/AutoModSync-1.21.1-1.1.2.jar)**。使用 Java 21，支持 NeoForge 21.1.265 起的 21.1 系列。
 
-其他游戏版本仍使用各自的 1.1.0 构建，例如 Minecraft 1.21 使用 `AutoModSync-1.21-1.1.0.jar`。先退出游戏并关闭服务端，将旧的 AutoModSync 移到实例外备份，再把匹配的同一份 JAR 放进双端各自的 `mods/`。不要同时安装不同版本，或把整个下载包放入游戏。
+其他游戏版本请从[版本表](docs/VERSIONS.md)选择对应的 1.1.2 构建。先退出游戏并关闭服务端，将旧的 AutoModSync 移到实例外备份，再把匹配的同一份 JAR 放进双端各自的 `mods/`。不要同时安装不同版本，或把整个下载包放入游戏。
+
+### 一条命令开启批量补全
+
+在 1.1.2 及以上版本中，服主确认有权向所有能访问下载端口的人分发这些文件后，使用 4 级管理员权限执行
+
+```text
+/automodsync whitelist add *
+```
+
+控制台输入时去掉开头的 `/`。命令立即扫描，把当前符合条件的模组及前置 ID 写入白名单并更新签名清单。结果中 `added` 是新增 ID 数，`skipped` 是未发布的 JAR 数。再次执行不会重复添加。以后装了新 ID 再运行一次。已授权 ID 的版本更新沿用原有规则。
+
+执行前请把仅供服主使用或不能分发的 ID 列入 `serverOnly` 或 `blacklist`。通用入口无法说明模组的用途和分发许可。用途不明时请用单个 ID 授权。命令保留原有可选项，客户端仍需玩家同意安装。[查看跳过规则和撤销方法](docs/SERVER.md)
 
 ### 服主
 
 1. 使用对应的 Java 版本启动已配置的 NeoForge 独立服。首次启动会生成 `config/automodsync/server.json` 和私钥文件 `signing.key`，请保密并离线备份私钥。
 2. 默认监听所有 IPv4 接口的 TCP 25566，初始没有授权任何 JAR。游戏登录白名单不会限制该接口。只对有分发许可且确认适合玩家安装的文件授权。服务端管理、反作弊、密钥相关的模组应保持不公开。
-3. 运行 `/automodsync list` 和 `/automodsync info <模组ID>` 查看分类。将需要分发的模组和必要前置逐个加入白名单，例如先运行 `/automodsync whitelist add examplelib`，再运行 `/automodsync whitelist add examplemod`。请换成实际 ID。也可编辑配置后执行 `/automodsync reload`。
+3. 使用上面的批量命令，或逐个授权，例如先运行 `/automodsync whitelist add examplelib`，再运行 `/automodsync whitelist add examplemod`。请换成实际 ID。用 `/automodsync list` 和 `/automodsync info <模组ID>` 查看分类。也可编辑配置后执行 `/automodsync reload`。
 4. 用 `/automodsync status` 检查分发数量、告警与公钥指纹。通过其他可信渠道向玩家发布完整的 64 位公钥指纹。默认地址为游戏主机的 `http://主机:25566/automodsync/v1/manifest`。如使用自定义地址或 HTTPS，请参阅[服务端管理](docs/SERVER.md)。
 5. 用一个只装 AutoModSync 的新客户端实例试连。若有依赖未发布，请检查权限和分类。不要为了解决依赖告警而直接发布整个目录。
 

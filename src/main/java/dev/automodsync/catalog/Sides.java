@@ -13,10 +13,14 @@ import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /** A dependency's side is not a declaration of the owning mod's side. Read @Mod entry points directly. */
 final class Sides extends ClassVisitor {
     enum Side { SERVER, CLIENT, BOTH, UNKNOWN, UNREADABLE }
+    record Inspection(Side side, Set<String> clientIds) {}
+    private static final Inspection UNREADABLE = new Inspection(Side.UNREADABLE, Set.of());
     private static final String MOD = "Lnet/neoforged/fml/common/Mod;";
     private static final byte[] MARKER = MOD.getBytes(StandardCharsets.US_ASCII);
     private static final int CLIENT = 1;
@@ -27,21 +31,25 @@ final class Sides extends ClassVisitor {
         super(Opcodes.ASM9);
     }
 
-    static Side inspect(Path path, Artifact expected) {
-        if (!Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)) return Side.UNREADABLE;
+    static Inspection inspect(Path path, Artifact expected) {
+        if (!Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)) return UNREADABLE;
         var visitor = new Sides();
         try {
             Metadata current = Metadata.read(path, visitor);
             if (!current.mods().equals(expected.mods()) || !current.provides().equals(expected.provides()) ||
-                    !current.dependencies().equals(expected.dependencies())) return Side.UNREADABLE;
+                    !current.dependencies().equals(expected.dependencies())) return UNREADABLE;
         } catch (IOException badClass) {
-            return Side.UNREADABLE;
+            return UNREADABLE;
         }
         var ids = expected.mods().keySet();
-        if (visitor.masks.containsValue(SERVER)) return Side.SERVER;
-        if (ids.stream().allMatch(id -> visitor.masks.getOrDefault(id, 0) == CLIENT)) return Side.CLIENT;
-        if (ids.stream().allMatch(id -> visitor.masks.getOrDefault(id, 0) == (CLIENT | SERVER))) return Side.BOTH;
-        return Side.UNKNOWN;
+        if (visitor.masks.containsValue(SERVER)) return new Inspection(Side.SERVER, Set.of());
+        Side side = Side.UNKNOWN;
+        if (ids.stream().allMatch(id -> visitor.masks.getOrDefault(id, 0) == CLIENT)) side = Side.CLIENT;
+        else if (ids.stream().allMatch(id -> visitor.masks.getOrDefault(id, 0) == (CLIENT | SERVER))) side = Side.BOTH;
+        // Preserve per-ID evidence, including JarJar entries, for the stricter bulk grant.
+        var clientIds = visitor.masks.entrySet().stream().filter(e -> (e.getValue() & CLIENT) != 0)
+                .map(Map.Entry::getKey).collect(Collectors.toUnmodifiableSet());
+        return new Inspection(side, clientIds);
     }
 
     void readClass(byte[] bytes) {

@@ -22,6 +22,8 @@ import static java.nio.file.LinkOption.NOFOLLOW_LINKS;
 final class ServerConfig {
     private static final Gson JSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
     private static final Pattern ID = Pattern.compile("[a-z][a-z0-9_]{1,63}");
+    private static final int MAX_BYTES = 1_048_576;
+    private transient FileService.Stamp source;
     boolean enabled = true;
     String serverName = "Minecraft";
     String bind = "0.0.0.0";
@@ -49,9 +51,8 @@ final class ServerConfig {
         Files.createDirectories(folder);
         Path file = folder.resolve("server.json");
         if (Files.notExists(file, NOFOLLOW_LINKS)) new ServerConfig().save(folder);
-        if (!Files.isRegularFile(file, NOFOLLOW_LINKS) || Files.size(file) > 1_048_576) {
-            throw new IOException("Invalid server.json");
-        }
+        var stamp = FileService.Stamp.read(file);
+        if (stamp.size() > MAX_BYTES) throw new IOException("Invalid server.json");
         JsonObject obj = JsonParser.parseString(Files.readString(file)).getAsJsonObject();
         JsonObject template = JSON.toJsonTree(new ServerConfig()).getAsJsonObject();
         for (String field : obj.keySet()) {
@@ -61,6 +62,7 @@ final class ServerConfig {
         }
         ServerConfig result = JSON.fromJson(obj, ServerConfig.class);
         result.validate();
+        result.source = stamp;
         return result;
     }
 
@@ -101,7 +103,13 @@ final class ServerConfig {
         Path temp = Files.createTempFile(folder, ".server-", ".tmp");
         try {
             Files.writeString(temp, JSON.toJson(this) + "\n");
+            if (Files.size(temp) > MAX_BYTES) throw new IOException("server.json would exceed 1 MiB");
+            // A large bulk scan can outlast a manual edit to the distribution policy.
+            if (source != null && !source.equals(FileService.Stamp.read(target))) {
+                throw new IOException("server.json changed, retry the command");
+            }
             Files.move(temp, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            source = FileService.Stamp.read(target);
         } finally {
             Files.deleteIfExists(temp);
         }

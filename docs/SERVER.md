@@ -3,7 +3,7 @@
 ## 首次开服
 
 1. 从[版本下载页](VERSIONS.md)选择与 Minecraft 完整版本一致的 AutoModSync JAR，放入 NeoForge 独立服务端的 `mods/`。客户端安装同一份 JAR。每个实例只保留一份 AutoModSync。Minecraft 1.21 至 1.21.11 使用 Java 21，26.1 至 26.4 使用 Java 25。启动后等控制台出现 `AutoModSync HTTP` 或 `AutoModSync HTTPS`。
-2. 查看 `config/automodsync/server.json`。默认监听所有 IPv4 网卡的 TCP 25566 端口，**初始分发清单为空**。只在确认有权分发后，逐一授权模组和前置依赖。此接口在游戏登录前工作，能访问它的人均可下载已发布文件。Minecraft 玩家白名单不会限制下载。
+2. 查看 `config/automodsync/server.json`。默认监听所有 IPv4 网卡的 TCP 25566 端口，**初始分发清单为空**。确认有权分发后，可单独或批量授权模组和前置依赖。此接口在游戏登录前工作，能访问它的人均可下载已发布文件。Minecraft 玩家白名单不会限制下载。
 3. 在游戏中用 4 级管理员账号执行下列指令。控制台输入时去掉开头的 `/`。将示例中的 ID 换成实际的模组 ID，输入时可按 Tab 补全。
 
 ```text
@@ -15,6 +15,21 @@
 ```
 
 4. 确认清单、依赖警告和监听端口。通过独立可信渠道向玩家公布 `status` 中 64 位十六进制 Ed25519 公钥 SHA-256 指纹。默认客户端向游戏地址同一主机的 `http://主机:25566/automodsync/v1/manifest` 发起预检。自定义地址见下文。
+
+## 一次授权当前整合包
+
+AutoModSync 1.1.2 支持下列命令，控制台输入时去掉开头的 `/`。
+
+```text
+/automodsync whitelist add *
+```
+
+执行前备份 `server.json` 并检查分发许可。某些管理工具也带通用入口，请先把它们写入 `serverOnly` 或 `blacklist`。命令读取最新配置，重启下载服务并在后台扫描。已有下载可能短暂中断，玩家可续传。若手动关闭了服务，需在配置中将 `enabled` 改回 `true` 才会提供下载。
+
+- 对未授权的 ID，要求能从 NeoForge 入口识别出客户端支持，或由服主显式标为 `clientOnly`。未确认的内嵌模组会使所属 JAR 整包跳过。黑名单、服务端专用、受保护、重复、明确不兼容和无法安全读取的文件继续排除。
+- 本次新增的顶层 ID 持久保存到 `whitelist`，`*` 只用在命令中。原有强制和可选设置继续生效。新增 ID 需要再次执行，已授权 ID 后续更新仍按原策略检查。玩家仍须确认安装。
+- 返回的 `added` 表示新增 ID 数，`skipped` 表示未分发的 JAR 数，可能包含 AutoModSync 自身。用 `/automodsync list` 查看结果，用 `/automodsync info <modid>` 排查缺少的依赖。无法读取的文件请查看日志。
+- 要撤销，删除白名单中本次添加的 ID 或恢复之前备份的白名单，然后执行 `/automodsync reload`。若该 ID 同时由其他列表授权，需要一并处理。也可直接加入黑名单停止分发。已经下载到玩家设备的文件会保留。
 
 ## 升级与多版本部署
 
@@ -31,6 +46,7 @@
 | `/automodsync status` | 查看协议、监听端口、发布数量、缓存字节数、发布警告数、公钥指纹或故障信息。 |
 | `/automodsync list [页码]` | 查看已发布文件，每页 10 条，页码从 1 开始。 |
 | `/automodsync whitelist add <modid>` | 将 ID 写入白名单并重载。显式黑名单和服务端专用限制优先。 |
+| `/automodsync whitelist add *` | 1.1.2 起，批量授权当前符合条件的文件，保存白名单并更新清单。支持 Tab 补全。 |
 | `/automodsync blacklist add <modid>` | 将 ID 写入黑名单并重载，禁止继续分发所在 JAR。 |
 | `/automodsync info <modid>` | 查看分类、文件名、版本、哈希、依赖及内嵌模组。 |
 

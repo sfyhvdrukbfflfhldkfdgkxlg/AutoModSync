@@ -53,7 +53,11 @@ final class SyncServer implements AutoCloseable {
         key = null;
     }
 
-    void reload() throws Exception {
+    List<String> reload() throws Exception { return reload(false); }
+
+    List<String> whitelistAll() throws Exception { return reload(true); }
+
+    private List<String> reload(boolean bulk) throws Exception {
         close();
         config = null;
         try {
@@ -63,7 +67,7 @@ final class SyncServer implements AutoCloseable {
                 service = new FileService(config, Identity.tls(folder, config,
                     config.tlsKeyStore.isEmpty() ? null : System.getenv(config.tlsPasswordEnv)));
             }
-            scan();
+            return scan(bulk);
         } catch (Exception trouble) {
             close();
             failure = trouble.toString();
@@ -109,14 +113,17 @@ final class SyncServer implements AutoCloseable {
         return data;
     }
 
-    void scan() throws Exception {
+    List<String> scan() throws Exception { return scan(false); }
+
+    private List<String> scan(boolean bulk) throws Exception {
         if (config == null || (config.enabled && service == null)) {
             throw new IOException("Use /automodsync reload to restart the service");
         }
         try {
             Map<Path, FileService.Stamp> before = observe();
             var local = Catalog.scan(mods);
-            var result = Catalog.publish(local, config.policy());
+            var batch = bulk ? Catalog.bulkWhitelist(local, config.policy()) : null;
+            var result = bulk ? batch.publication() : Catalog.publish(local, config.policy());
             var files = new TreeMap<String, Catalog.Local>();
             for (var mod : local.files()) for (String id : mod.artifact().mods().keySet()) files.put(id, mod);
             FileService.Index ready = null;
@@ -124,6 +131,11 @@ final class SyncServer implements AutoCloseable {
                 ready = FileService.Index.build(mods, result.files(), sign(result), (long) config.cacheMiB << 20);
             }
             if (!before.equals(observe())) throw new IOException("mods changed while scanning");
+            // Save once, after validating the entire prospective index and before making it visible.
+            if (bulk && !batch.added().isEmpty()) {
+                config.whitelist.addAll(batch.added());
+                config.save(folder);
+            }
             byId = files;
             ids = List.copyOf(files.keySet());
             stamps = before;
@@ -135,6 +147,10 @@ final class SyncServer implements AutoCloseable {
             for (String problem : local.warnings()) LOG.log(System.Logger.Level.WARNING, "Catalog: " + problem);
             for (String problem : result.warnings()) LOG.log(System.Logger.Level.WARNING, "Distribution: " + problem);
             LOG.log(System.Logger.Level.INFO, status());
+            if (!bulk) return List.of(status());
+            int skipped = local.files().size() + local.warnings().size() - result.files().size();
+            return List.of("AutoModSync whitelist | added=" + batch.added().size() + " skipped=" + skipped
+                    + " (IDs added, JARs skipped) | /automodsync info <modid>", status());
         } catch (Exception trouble) {
             revoke(trouble);
             throw trouble;

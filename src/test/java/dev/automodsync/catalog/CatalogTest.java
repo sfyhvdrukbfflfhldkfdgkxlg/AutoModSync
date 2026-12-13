@@ -100,6 +100,61 @@ class CatalogTest {
         assertEquals("admin review required", published.classifications().get("shared"));
     }
 
+    @Test void bulkWhitelistApprovesOnlyReviewedSidesAndRejectsWholeBlockedJars() throws Exception {
+        for (String id : List.of("bothmod", "blocked", "backend", "automodsync", "already", "forced", "optional")) {
+            write(id + ".jar", mod(id,"1"), Map.of("Base.class", annotation(id,null)));
+        }
+        write("gui.jar", mod("uimod","1"), Map.of("Gui.class", annotation("uimod","CLIENT")));
+        write("server.jar", mod("servermod","1"), Map.of("Server.class", annotation("servermod","DEDICATED_SERVER")));
+        write("unknown.jar", mod("unknown","1"), Map.of());
+        write("bundle.jar", mod("one","1") + mod("two","1"), Map.of(
+                "One.class", annotation("one",null), "Two.class", annotation("two",null)));
+        write("partial.jar", mod("known","1") + mod("unclear","1"), Map.of("Known.class", annotation("known",null)));
+        for (String version : List.of("1","2")) {
+            write("duplicate" + version + ".jar", mod("dupe",version), Map.of("Base.class", annotation("dupe",null)));
+        }
+        var scan = Catalog.scan(dir);
+        assertTrue(scan.warnings().isEmpty());
+        var policy = new Policy(Set.of("already"), Set.of("blocked"), Set.of("forced"),
+                Set.of("backend"), Set.of(), Set.of("optional"));
+        var batch = Catalog.bulkWhitelist(scan, policy);
+        assertEquals(Set.of("bothmod", "uimod", "one", "two"), batch.added());
+        var approved = new HashSet<>(policy.whitelist());
+        approved.addAll(batch.added());
+        var updated = new Policy(approved, policy.blacklist(), policy.forced(), policy.serverOnly(),
+                policy.clientOnly(), policy.optional());
+        assertTrue(Catalog.bulkWhitelist(scan, updated).added().isEmpty());
+        var publication = batch.publication();
+        assertEquals(Catalog.publish(scan, updated), publication);
+        assertEquals(6, publication.files().size());
+        assertEquals("required", publication.classifications().get("bothmod"));
+        assertEquals("optional", publication.classifications().get("uimod"));
+        assertEquals("optional", publication.classifications().get("optional"));
+        assertEquals("forced", publication.classifications().get("forced"));
+    }
+
+    @Test void bulkWhitelistChecksNestedSidesWithoutAuthorizingStandaloneLibraries() throws Exception {
+        for (String id : List.of("bothlib", "hiddenlib", "blockedlib", "serverlib")) {
+            String parent = "pack_" + id;
+            var nested = new HashMap<String,byte[]>();
+            nested.put(TOML, mod(id,"1").getBytes(StandardCharsets.UTF_8));
+            if (!id.equals("hiddenlib")) {
+                nested.put("Inner.class", annotation(id, id.equals("serverlib") ? "DEDICATED_SERVER" : null));
+            }
+            write(parent + ".jar", mod(parent,"1"), Map.of("Outer.class", annotation(parent,null),
+                    "META-INF/jarjar/metadata.json",
+                    "{\"jars\":[{\"path\":\"META-INF/jarjar/inner.jar\"}]}".getBytes(StandardCharsets.UTF_8),
+                    "META-INF/jarjar/inner.jar", archive(nested)));
+        }
+        var scan = Catalog.scan(dir);
+        assertEquals(4, scan.files().size());
+        var policy = new Policy(Set.of(), Set.of("blockedlib"), Set.of(), Set.of(), Set.of(), Set.of());
+        var batch = Catalog.bulkWhitelist(scan, policy);
+        assertEquals(Set.of("pack_bothlib"), batch.added());
+        assertEquals(1, batch.publication().files().size());
+        assertEquals(Map.of("bothlib","1"), batch.publication().files().getFirst().artifact().provides());
+    }
+
     @Test void mergesNestedModVersionsAndEnforcesEmbeddedBlacklist() throws Exception {
         var entries = Map.of("META-INF/jarjar/metadata.json",
                 "{\"jars\":[{\"path\":\"META-INF/jarjar/lib.jar\"}]}".getBytes(StandardCharsets.UTF_8),

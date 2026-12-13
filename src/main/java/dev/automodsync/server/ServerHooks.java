@@ -59,7 +59,7 @@ public final class ServerHooks {
     public static void start(ServerStartedEvent event) {
         Session session = new Session();
         active = session;
-        session.control.execute(() -> session.run(s -> { s.reload(); return List.of(); }, null));
+        session.control.execute(() -> session.run(SyncServer::reload, null));
         session.control.scheduleWithFixedDelay(() -> session.run(s -> { s.poll(System.nanoTime()); return List.of(); }, null),
             5, 5, TimeUnit.SECONDS);
     }
@@ -95,14 +95,8 @@ public final class ServerHooks {
     @SubscribeEvent
     public static void commands(RegisterCommandsEvent event) {
         var root = literal("automodsync").requires(CommandAccess.owners())
-            .then(literal("reload").executes(ctx -> queue(ctx, server -> {
-                server.reload();
-                return List.of(server.status());
-            })))
-            .then(literal("scan").executes(ctx -> queue(ctx, server -> {
-                server.scan();
-                return List.of(server.status());
-            })))
+            .then(literal("reload").executes(ctx -> queue(ctx, SyncServer::reload)))
+            .then(literal("scan").executes(ctx -> queue(ctx, SyncServer::scan)))
             .then(literal("status").executes(ctx -> queue(ctx, server -> List.of(server.status()))))
             .then(literal("list").executes(ctx -> queue(ctx, server -> server.list(1)))
                 .then(argument("page", IntegerArgumentType.integer(1))
@@ -115,11 +109,15 @@ public final class ServerHooks {
             .then(literal("info").then(modId().executes(ctx -> queue(ctx, server ->
                 List.of(server.info(StringArgumentType.getString(ctx, "modid")))))));
         for (String list : List.of("whitelist", "blacklist")) {
-            root.then(literal(list).then(literal("add").then(modId().executes(ctx -> queue(ctx, server -> {
+            var add = literal("add").then(modId().executes(ctx -> queue(ctx, server -> {
                 String id = StringArgumentType.getString(ctx, "modid");
                 server.add(list, id);
                 return List.of(list + " + " + id, server.info(id), server.status());
-            })))));
+            })));
+            if (list.equals("whitelist")) {
+                add.then(literal("*").executes(ctx -> queue(ctx, SyncServer::whitelistAll)));
+            }
+            root.then(literal(list).then(add));
         }
         event.getDispatcher().register(root);
     }

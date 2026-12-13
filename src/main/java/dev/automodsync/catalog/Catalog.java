@@ -15,6 +15,7 @@ import java.nio.file.attribute.BasicFileAttributes;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.*;
+import java.util.stream.Stream;
 
 import static java.nio.file.LinkOption.NOFOLLOW_LINKS;
 
@@ -30,8 +31,13 @@ public final class Catalog {
         }
     }
     public record Policy(Set<String> whitelist, Set<String> blacklist, Set<String> forced,
-                         Set<String> serverOnly, Set<String> clientOnly, Set<String> optional) {}
+                         Set<String> serverOnly, Set<String> clientOnly, Set<String> optional) {
+        private boolean authorized(String id) {
+            return whitelist.contains(id) || forced.contains(id) || optional.contains(id);
+        }
+    }
     public record Publication(List<Local> files, List<String> warnings, Map<String, String> classifications) {}
+    public record BulkWhitelist(Set<String> added, Publication publication) {}
     public record Change(Artifact target, List<Local> previous, String reason) {}
     public record Plan(List<Change> changes, List<String> conflicts, List<String> warnings) {}
 
@@ -110,7 +116,17 @@ public final class Catalog {
 
     /** No inference, including dependency closure, can confer distribution rights. */
     public static Publication publish(Scan scan, Policy policy) {
+        return resolve(scan, policy, false).publication();
+    }
+
+    /** Explicit admin action. Expand only the current scan to concrete IDs, never to a persistent wildcard. */
+    public static BulkWhitelist bulkWhitelist(Scan scan, Policy policy) {
+        return resolve(scan, policy, true);
+    }
+
+    private static BulkWhitelist resolve(Scan scan, Policy policy, boolean bulk) {
         var byId = index(scan.files);
+        Set<String> added = new LinkedHashSet<>();
         Map<String, String> classifications = new LinkedHashMap<>();
         List<Artifact> approved = new ArrayList<>();
         Map<String, Local> source = new HashMap<>();
@@ -122,19 +138,26 @@ public final class Catalog {
                 ids.forEach(id -> classifications.put(id, reason));
                 continue;
             }
-            Sides.Side side = Sides.inspect(local.path, file);
+            var inspection = Sides.inspect(local.path, file);
+            Sides.Side side = inspection.side();
             if (side == Sides.Side.SERVER || side == Sides.Side.UNREADABLE) {
                 ids.forEach(id -> classifications.put(id, side == Sides.Side.SERVER ?
                         "server-only (@Mod)" : "unreadable annotations"));
                 continue;
             }
-            if (ids.stream().anyMatch(id -> !policy.whitelist.contains(id) &&
-                    !policy.forced.contains(id) && !policy.optional.contains(id))) {
-                String label = side == Sides.Side.CLIENT || !Collections.disjoint(ids, policy.clientOnly)
-                        ? "client-only (unpublished)" : side == Sides.Side.BOTH
-                        ? "both sides (admin review required)" : "admin review required";
-                ids.forEach(id -> classifications.put(id, label));
-                continue;
+            if (!ids.stream().allMatch(policy::authorized)) {
+                // A single unconfirmed mod in a shared archive blocks the entire bulk grant.
+                boolean confirmed = bulk && Stream.concat(ids.stream(), file.provides().keySet().stream())
+                        .allMatch(id -> inspection.clientIds().contains(id) || policy.clientOnly.contains(id)
+                                || policy.authorized(id));
+                if (!confirmed) {
+                    String label = side == Sides.Side.CLIENT || !Collections.disjoint(ids, policy.clientOnly)
+                            ? "client-only (unpublished)" : side == Sides.Side.BOTH
+                            ? "both sides (admin review required)" : "admin review required";
+                    ids.forEach(id -> classifications.put(id, label));
+                    continue;
+                }
+                for (String id : ids) if (!policy.authorized(id)) added.add(id);
             }
             boolean forced = !Collections.disjoint(ids, policy.forced);
             boolean optional = !forced && (side == Sides.Side.CLIENT ||
@@ -164,8 +187,9 @@ public final class Catalog {
                 }
             }
         }
-        return new Publication(List.copyOf(published), List.copyOf(warnings),
+        var result = new Publication(List.copyOf(published), List.copyOf(warnings),
                 Collections.unmodifiableMap(classifications));
+        return new BulkWhitelist(Collections.unmodifiableSet(added), result);
     }
 
     private static String denyReason(Artifact file, Policy policy, Map<String, List<Local>> byId) {

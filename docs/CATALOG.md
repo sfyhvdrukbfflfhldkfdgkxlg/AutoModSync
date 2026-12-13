@@ -6,7 +6,7 @@
 
 扫描器只处理 `mods/` 顶层的普通 JAR，读取 `META-INF/neoforge.mods.toml`、清单版本与已声明的 JarJar 内嵌模组。它在服务端用 ASM 读取 `@Mod` 入口的物理端声明，全程不加载受检类。[NeoForge 的依赖说明](https://docs.neoforged.net/docs/1.21.1/gettingstarted/modfiles/)中，`side` 限定该项依赖在哪一端生效。[物理端说明](https://docs.neoforged.net/docs/1.21.1/concepts/sides/)允许同一模组有多个入口。因此，仅凭 `side="BOTH"` 或共用入口无法判断玩家是否必须安装。
 
-管理员可用 `/automodsync info <modid>` 查看判断结果。默认没有授权的 JAR。检查分发许可、文件来源和内嵌内容后，把对应 ID 写入 `config/automodsync/server.json`，再执行 `/automodsync reload`。下例使用虚构 ID，可将这些字段合并到[默认配置](../defaults/server.json)。
+管理员可用 `/automodsync info <modid>` 查看判断结果。默认没有授权的 JAR。检查分发许可、文件来源和内嵌内容后，可在 1.1.2 执行 [`/automodsync whitelist add *`](SERVER.md) 批量确认当前具有客户端入口或明确客户端标记的模组。所有未授权的顶层和内嵌 ID 都要满足条件，黑名单和仅服务端限制始终优先。也可以把对应 ID 写入 `config/automodsync/server.json`，再执行 `/automodsync reload`。下例使用虚构 ID，可将这些字段合并到[默认配置](../defaults/server.json)。
 
 ```json
 {
